@@ -19,7 +19,8 @@
       <form id="login-form">
         <input type="email" id="admin-email" placeholder="Correo de Administrador" required>
         <input type="password" id="admin-pass" placeholder="Contraseña" required>
-        <button type="submit" id="btn-login">Ingresar al Panel</button>
+        <!-- Fíjate que ahora dice type="button" y tiene onclick -->
+        <button type="button" id="btn-login" onclick="window.iniciarSesionAdmin()">Ingresar al Panel</button>
       </form>
     </div>
   </div>
