@@ -46,27 +46,27 @@ body { background: #f1f5f9; color: #334155; height: 100vh; display: flex; flex-d
 .badge.prueba { background: #e0f2fe; color: #0284c7; }
 .badge.none { background: #f1f5f9; color: #64748b; }
 
-/* Botones de Acción */
-.btn-action { padding: 8px 12px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 12px; white-space: nowrap; }
-.btn-renovar { background: #10b981; color: white; margin-right: 5px; }
-.btn-renovar:hover { background: #059669; }
+/* =========================================
+   BOTONES DE ACCIÓN (MÁS GRANDES Y SEGUROS)
+   ========================================= */
+.acciones-caja { display: flex; gap: 8px; align-items: center; }
+.btn-action { padding: 10px 16px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 13px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+.btn-renovar { background: #10b981; color: white; }
+.btn-renovar:hover { background: #059669; transform: translateY(-1px); box-shadow: 0 4px 6px rgba(16, 185, 129, 0.2); }
 .btn-suspender { background: #ef4444; color: white; }
-.btn-suspender:hover { background: #dc2626; }
+.btn-suspender:hover { background: #dc2626; transform: translateY(-1px); box-shadow: 0 4px 6px rgba(239, 68, 68, 0.2); }
 
-/* =======================================================
-   ADAPTACIÓN MÓVIL (Para tu Celular)
-   ======================================================= */
+/* Adaptación Celular */
 @media (max-width: 768px) {
   .login-box { padding: 25px 20px; }
   .admin-header { padding: 15px; flex-direction: column; gap: 15px; text-align: center; }
   .hide-mobile { display: none; }
   .admin-main { padding: 15px; }
-  
-  /* Apilar las tarjetas de métricas una debajo de otra */
   .stats-cards { grid-template-columns: 1fr; gap: 15px; margin-bottom: 20px; }
-  
   .table-header { padding: 15px; }
   .admin-table th, .admin-table td { padding: 10px; font-size: 13px; }
-  .btn-action { padding: 6px 10px; font-size: 11px; margin-bottom: 4px; display: block; width: 100%; text-align: left; }
-  .btn-renovar { margin-right: 0; }
+  
+  /* En el celular los botones se ponen gigantes y uno encima del otro */
+  .acciones-caja { flex-direction: column; gap: 8px; }
+  .btn-action { width: 100%; padding: 14px 15px; font-size: 14px; }
 }

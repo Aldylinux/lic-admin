@@ -58,7 +58,6 @@ window.cerrarSesion = function() {
 function cargarTodosLosClientes() {
   const negociosRef = ref(db, 'negocios');
   
-  // onValue leerá todos los negocios, con manejo de errores por si Firebase nos bloquea
   onValue(negociosRef, async (snapshot) => {
     const tabla = document.getElementById('tabla-clientes');
     tabla.innerHTML = '';
@@ -125,8 +124,10 @@ function cargarTodosLosClientes() {
           </span>
         </td>
         <td>
-          <button class="btn-action btn-renovar" onclick="renovarCliente('${uid}', 30)"><i class="fas fa-check"></i> 30 Días</button>
-          <button class="btn-action btn-suspender" onclick="renovarCliente('${uid}', 0)"><i class="fas fa-ban"></i> Cortar</button>
+          <div class="acciones-caja">
+            <button class="btn-action btn-renovar" onclick="renovarCliente('${uid}', 30)"><i class="fas fa-check-circle"></i> 30 Días</button>
+            <button class="btn-action btn-suspender" onclick="renovarCliente('${uid}', 0)"><i class="fas fa-ban"></i> Cortar</button>
+          </div>
         </td>
       `;
       tabla.appendChild(tr);
@@ -137,16 +138,20 @@ function cargarTodosLosClientes() {
     document.getElementById('stat-vencidas').textContent = vencidas;
     
   }, (error) => {
-     // Si Firebase nos dice "Acceso Denegado", saldrá esta alerta
-     alert("¡Atención! Iniciaste sesión correctamente, pero Firebase bloqueó la lectura de la lista de clientes por seguridad. Necesitamos darle permiso a tu correo.");
+     alert("¡Atención! Iniciaste sesión correctamente, pero Firebase bloqueó la lectura de la lista de clientes por seguridad. Verifica las reglas de tu base de datos.");
   });
 }
 
+// ==========================================
+// CEREBRO DE RENOVACIÓN INTELIGENTE (SaaS)
+// ==========================================
 window.renovarCliente = async function(uid, dias) {
-  const confirmacion = confirm(`¿Estás seguro de inyectar ${dias} días de licencia a este cliente?`);
+  const accion = dias > 0 ? `sumar 30 días de licencia` : `cortar la licencia inmediatamente`;
+  const confirmacion = confirm(`¿Estás seguro de ${accion} a este cliente?`);
   if (!confirmacion) return;
 
   try {
+    // 1. Obtener la hora oficial de internet (anti-trampas)
     let serverTime = Date.now();
     try {
         const offsetRef = ref(db, ".info/serverTimeOffset");
@@ -154,16 +159,40 @@ window.renovarCliente = async function(uid, dias) {
         serverTime = Date.now() + (snapOffset.val() || 0);
     } catch(e) {}
 
-    const tiempoExtra = dias <= 0 ? -(1000 * 60 * 60 * 24) : (dias * 24 * 60 * 60 * 1000); 
-    const nuevaFecha = serverTime + tiempoExtra;
+    // 2. Leer la licencia actual de ese cliente específico
+    const licSnap = await get(ref(db, `negocios/${uid}/licencia`));
+    let licenciaActual = licSnap.val();
+    let fechaActualVencimiento = licenciaActual ? licenciaActual.fecha_vencimiento : serverTime;
 
+    let nuevaFecha;
+    let nuevoEstado;
+
+    if (dias <= 0) {
+        // CORTAR: Fijamos la fecha de vencimiento a "hoy mismo" pero hace 1 segundo (quedando vencido al instante)
+        nuevaFecha = serverTime - 1000;
+        nuevoEstado = 'suspendida';
+    } else {
+        // RENOVAR (30 DÍAS)
+        const mesEnMilisegundos = 30 * 24 * 60 * 60 * 1000;
+        
+        if (fechaActualVencimiento > serverTime) {
+            // Caso A: Pagó adelantado (le sumamos los 30 días a su fecha original para que no pierda tiempo)
+            nuevaFecha = fechaActualVencimiento + mesEnMilisegundos;
+        } else {
+            // Caso B: Pagó tarde y ya estaba bloqueado (Los 30 días inician desde el momento en que le das al botón)
+            nuevaFecha = serverTime + mesEnMilisegundos;
+        }
+        nuevoEstado = 'activa';
+    }
+
+    // 3. Guardar la nueva configuración en Firebase
     await update(ref(db, `negocios/${uid}/licencia`), {
-      estado: dias > 0 ? 'activa' : 'suspendida',
+      estado: nuevoEstado,
       fecha_vencimiento: nuevaFecha,
       valor_mensualidad: 20000
     });
 
-    alert("¡Acción aplicada con éxito! El cliente se desbloqueará al instante en su pantalla.");
+    alert("¡Acción aplicada con éxito! El cliente verá el cambio reflejado en pantalla.");
   } catch (error) {
     alert("Error al actualizar la base de datos: " + error.message);
   }
