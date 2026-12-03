@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SuperAdmin - Premium POS</title>
+  
+  <link rel="manifest" href="manifest.json">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -19,7 +21,6 @@
       <form id="login-form">
         <input type="email" id="admin-email" placeholder="Correo de Administrador" required>
         <input type="password" id="admin-pass" placeholder="Contraseña" required>
-        <!-- Fíjate que ahora dice type="button" y tiene onclick -->
         <button type="button" id="btn-login" onclick="window.iniciarSesionAdmin()">Ingresar al Panel</button>
       </form>
     </div>
@@ -29,9 +30,13 @@
   <div id="dashboard-screen" class="dashboard-container" style="display: none;">
     <header class="admin-header">
       <div class="header-logo">
-        <i class="fas fa-crown" style="color: #fbbf24;"></i> Premium POS | <span>SuperAdmin</span>
+        <i class="fas fa-crown" style="color: #fbbf24;"></i> Premium POS <span class="hide-mobile">| SuperAdmin</span>
       </div>
-      <button onclick="cerrarSesion()" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Salir</button>
+      <div class="admin-header-actions">
+        <!-- Botón de instalar PWA (Se muestra solo si el navegador lo permite) -->
+        <button onclick="window.descargarApp()" class="btn-install" id="btn-install" style="display: none;"><i class="fas fa-download"></i> Instalar</button>
+        <button onclick="cerrarSesion()" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Salir</button>
+      </div>
     </header>
 
     <main class="admin-main">
@@ -54,25 +59,58 @@
         <div class="table-header">
           <h2><i class="fas fa-store"></i> Comercios Registrados</h2>
         </div>
-        <table class="admin-table">
-          <thead>
-            <tr>
-              <th>Negocio</th>
-              <th>Propietario / NIT</th>
-              <th>Estado Licencia</th>
-              <th>Vencimiento</th>
-              <th>Acciones de Control</th>
-            </tr>
-          </thead>
-          <tbody id="tabla-clientes">
-            <tr>
-              <td colspan="5" style="text-align: center; padding: 20px;">Cargando clientes...</td>
-            </tr>
-          </tbody>
-        </table>
+        <!-- Contenedor con scroll para celular -->
+        <div class="table-responsive">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Negocio</th>
+                <th>Propietario / NIT</th>
+                <th>Estado</th>
+                <th>Vencimiento</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-clientes">
+              <tr>
+                <td colspan="5" style="text-align: center; padding: 20px;">Cargando clientes...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </main>
   </div>
+
+  <!-- INSTALADOR PWA Y SERVICE WORKER -->
+  <script>
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e; 
+      document.getElementById('btn-install').style.display = 'inline-flex';
+    });
+
+    window.descargarApp = async function() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          console.log('App Administrador instalada');
+          document.getElementById('btn-install').style.display = 'none';
+        }
+        deferredPrompt = null;
+      }
+    };
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => console.log('Service Worker de Admin registrado.', reg))
+          .catch(err => console.log('Error SW:', err));
+      });
+    }
+  </script>
 
   <script type="module" src="app.js"></script>
 </body>

@@ -1,0 +1,16 @@
+{
+  "name": "SuperAdmin Premium POS",
+  "short_name": "Admin POS",
+  "description": "Panel de control de licencias comerciales",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/9338/9338575.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

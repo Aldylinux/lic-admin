@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { getDatabase, ref, onValue, update, get, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import { getDatabase, ref, onValue, update, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAp6jTYjesCK55QFi-fk-T-f5ENBAbp5iY",
@@ -15,41 +15,50 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 
-// Escuchar cambios en la sesión
-onAuthStateChanged(auth, (user) => {
-  if (user) {
-    document.getElementById('login-screen').style.display = 'none';
-    document.getElementById('dashboard-screen').style.display = 'flex';
-    cargarTodosLosClientes();
-  } else {
-    document.getElementById('login-screen').style.display = 'flex';
-    document.getElementById('dashboard-screen').style.display = 'none';
-  }
-});
+// Guardar la sesión de administrador permanentemente
+setPersistence(auth, browserLocalPersistence).then(() => {
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('dashboard-screen').style.display = 'flex';
+      cargarTodosLosClientes();
+    } else {
+      document.getElementById('login-screen').style.display = 'flex';
+      document.getElementById('dashboard-screen').style.display = 'none';
+    }
+  });
+}).catch(console.error);
 
-// Iniciar sesión
-document.getElementById('login-form').addEventListener('submit', (e) => {
-  e.preventDefault();
+// Función de Inicio de Sesión segura
+window.iniciarSesionAdmin = function() {
   const email = document.getElementById('admin-email').value;
   const pass = document.getElementById('admin-pass').value;
   const btn = document.getElementById('btn-login');
-  
+
+  if (!email || !pass) {
+    alert("Por favor, completa ambos campos.");
+    return;
+  }
+
   btn.textContent = "Verificando...";
   signInWithEmailAndPassword(auth, email, pass)
+    .then(() => {
+      btn.textContent = "Ingresar al Panel";
+    })
     .catch((error) => {
       alert("Error: Usuario o contraseña incorrectos.");
       btn.textContent = "Ingresar al Panel";
     });
-});
+}
 
-// Cerrar sesión
 window.cerrarSesion = function() {
   signOut(auth);
 }
 
-// Cargar Clientes desde Firebase
 function cargarTodosLosClientes() {
   const negociosRef = ref(db, 'negocios');
+  
+  // onValue leerá todos los negocios, con manejo de errores por si Firebase nos bloquea
   onValue(negociosRef, async (snapshot) => {
     const tabla = document.getElementById('tabla-clientes');
     tabla.innerHTML = '';
@@ -59,22 +68,19 @@ function cargarTodosLosClientes() {
       return;
     }
 
-    // Obtenemos la hora del servidor para calcular si están vencidos en tiempo real
     let serverTime = Date.now();
     try {
         const offsetRef = ref(db, ".info/serverTimeOffset");
         const snapOffset = await get(offsetRef);
         serverTime = Date.now() + (snapOffset.val() || 0);
-    } catch(e) { console.log("Usando hora local"); }
+    } catch(e) {}
 
     const clientes = snapshot.val();
-    let total = 0;
-    let activas = 0;
-    let vencidas = 0;
+    let total = 0; let activas = 0; let vencidas = 0;
 
     for (const uid in clientes) {
       const datos = clientes[uid];
-      if (!datos.perfil) continue; // Si no ha terminado de configurar el perfil, lo omitimos
+      if (!datos.perfil) continue; 
       
       total++;
       const perfil = datos.perfil;
@@ -89,17 +95,11 @@ function cargarTodosLosClientes() {
         diasRestantes = (licencia.fecha_vencimiento - serverTime) / (1000 * 60 * 60 * 24);
         
         if (diasRestantes <= 0) {
-            estadoClase = 'vencida';
-            estadoTexto = 'Expirada';
-            vencidas++;
+            estadoClase = 'vencida'; estadoTexto = 'Expirada'; vencidas++;
         } else if (licencia.estado === 'prueba') {
-            estadoClase = 'prueba';
-            estadoTexto = 'Prueba 24h';
-            activas++;
+            estadoClase = 'prueba'; estadoTexto = 'Prueba 24h'; activas++;
         } else {
-            estadoClase = 'activa';
-            estadoTexto = 'Activa';
-            activas++;
+            estadoClase = 'activa'; estadoTexto = 'Activa'; activas++;
         }
 
         const f = new Date(licencia.fecha_vencimiento);
@@ -135,16 +135,18 @@ function cargarTodosLosClientes() {
     document.getElementById('stat-total').textContent = total;
     document.getElementById('stat-activas').textContent = activas;
     document.getElementById('stat-vencidas').textContent = vencidas;
+    
+  }, (error) => {
+     // Si Firebase nos dice "Acceso Denegado", saldrá esta alerta
+     alert("¡Atención! Iniciaste sesión correctamente, pero Firebase bloqueó la lectura de la lista de clientes por seguridad. Necesitamos darle permiso a tu correo.");
   });
 }
 
-// Acción de Renovar o Cortar
 window.renovarCliente = async function(uid, dias) {
   const confirmacion = confirm(`¿Estás seguro de inyectar ${dias} días de licencia a este cliente?`);
   if (!confirmacion) return;
 
   try {
-    // Calculamos el tiempo real exacto conectándonos a Google
     let serverTime = Date.now();
     try {
         const offsetRef = ref(db, ".info/serverTimeOffset");
